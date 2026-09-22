@@ -99,7 +99,9 @@ export function ApiKeysPanel({ keys, endpointUrl, connectedApps }: ApiKeysPanelP
         <h2 className="text-[15px] font-semibold text-[#111827]">MCP server</h2>
         <p className="mt-1 text-[13px] text-[#6B7280]">
           Connect an AI assistant (Claude, Claude Code, Cursor) to WhatStage. It can read leads, conversations,
-          and the images or files customers sent, reply as you, and manage projects.
+          and the images or files customers sent, reply as you, and manage projects &mdash; and it can build the bot
+          itself: knowledge documents and FAQs, products, the persona, instructions and rules, action pages, and
+          follow-up sequences.
         </p>
         <dl className="mt-4 text-[13px]">
           <dt className="text-[12px] font-medium uppercase tracking-wide text-[#6B7280]">Endpoint</dt>

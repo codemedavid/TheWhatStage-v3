@@ -1,7 +1,19 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { hashApiKey, looksLikeApiKey } from './generate'
 
-export type ApiKeyScope = 'read' | 'send' | 'projects'
+/**
+ * Capability scopes a key or OAuth grant can carry. Single source of truth —
+ * `@/lib/oauth/scopes` and the MCP tool definitions both read this list.
+ *  read      — every read-only tool
+ *  send      — Messenger sends as the operator
+ *  projects  — projects, workspaces, stages, and per-stage follow-up sequences
+ *  knowledge — knowledge base (documents, FAQs, categories, tags) and products
+ *  chatbot   — the bot's brain: persona, instructions, rules, settings
+ *  pages     — action pages (forms, booking, quizzes, sales, catalog, realestate)
+ */
+export const API_KEY_SCOPES = ['read', 'send', 'projects', 'knowledge', 'chatbot', 'pages'] as const
+
+export type ApiKeyScope = (typeof API_KEY_SCOPES)[number]
 
 export interface ResolvedApiKey {
   keyId: string
@@ -9,7 +21,7 @@ export interface ResolvedApiKey {
   scopes: ApiKeyScope[]
 }
 
-const VALID_SCOPES: ReadonlySet<string> = new Set<ApiKeyScope>(['read', 'send', 'projects'])
+const VALID_SCOPES: ReadonlySet<string> = new Set<string>(API_KEY_SCOPES)
 
 // Extract the bearer token from an Authorization header value, or null.
 export function parseBearer(header: string | null): string | null {

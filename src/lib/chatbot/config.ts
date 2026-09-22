@@ -409,7 +409,7 @@ export async function upsertChatbotConfig(
   if (error) throw new Error(`upsertChatbotConfig: ${error.message}`)
 }
 
-function clamp(n: number, lo: number, hi: number): number {
+export function clamp(n: number, lo: number, hi: number): number {
   if (!Number.isFinite(n)) return lo
   return Math.max(lo, Math.min(hi, n))
 }

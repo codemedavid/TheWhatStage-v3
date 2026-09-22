@@ -10,7 +10,12 @@ import {
   type StageSequence,
   type StagePreviewProject,
 } from '../_lib/queries'
-import { seedStageProjectsImmediate, cancelStageSequenceRuns, clearStageRunDrafts } from '@/lib/projects/sequences/seed'
+import { seedStageProjectsImmediate, cancelStageSequenceRuns } from '@/lib/projects/sequences/seed'
+import {
+  applyStageSequenceEnrolment,
+  assertStageOwnedBy,
+  writeStageSequence,
+} from '@/lib/projects/sequences/save'
 import { draftSequenceBatch, loadSequenceSendContext, retrieveKnowledge } from '@/lib/sequences/shared'
 import { manualOverride, aiDraftSteps } from '@/lib/sequences/manual'
 import { describeActionError, isRedirectError, type ActionResult } from '../_lib/action-result'
@@ -20,20 +25,6 @@ async function requireUser() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
   return { supabase, userId: user.id }
-}
-
-// Reject stage ids the caller does not own before any admin-client (RLS-bypassing)
-// writes touch that stage.
-async function assertStageOwned(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-  stageId: string,
-): Promise<void> {
-  const { data, error } = await supabase
-    .from('project_stages').select('id')
-    .eq('id', stageId).eq('user_id', userId).maybeSingle()
-  if (error) throw error
-  if (!data) throw new Error('Stage not found')
 }
 
 // Client-callable loader for the per-stage sequence editor.
@@ -58,76 +49,17 @@ export async function saveStageSequence(raw: unknown): Promise<ActionResult<{ se
   // try so the navigation isn't swallowed.
   const { supabase, userId } = await requireUser()
 
-  let seqId: string
   try {
-    await assertStageOwned(supabase, userId, input.stage_id)
-
-    const { data: seq, error: seqErr } = await supabase
-      .from('project_stage_sequences')
-      .upsert(
-        {
-          user_id: userId,
-          stage_id: input.stage_id,
-          enabled: input.enabled,
-          stage_instructions: input.stage_instructions?.trim() || null,
-          do_rules: input.do_rules,
-          dont_rules: input.dont_rules,
-        },
-        { onConflict: 'stage_id' },
-      )
-      .select('id').single()
-    if (seqErr) throw seqErr
-    seqId = seq.id
-
-    // Replace steps: clear then re-insert with fresh positions.
-    const { error: delErr } = await supabase
-      .from('project_stage_sequence_steps').delete().eq('sequence_id', seqId)
-    if (delErr) throw delErr
-
-    if (input.steps.length > 0) {
-      const rows = input.steps.map((s, position) => ({
-        user_id: userId,
-        sequence_id: seqId,
-        position,
-        delay_minutes: s.delay_minutes,
-        instruction: s.instruction,
-        manual_message: s.manual_message?.trim() || null,
-        fallback_message: s.fallback_message?.trim() || null,
-        channel: s.channel,
-        enabled: s.enabled,
-        media_asset_ids: s.media_asset_ids,
-      }))
-      const { error: insErr } = await supabase
-        .from('project_stage_sequence_steps').insert(rows)
-      if (insErr) throw insErr
-    }
+    await assertStageOwnedBy(supabase, userId, input.stage_id)
+    await writeStageSequence(supabase, userId, input)
   } catch (e) {
     if (isRedirectError(e)) throw e
     return { ok: false, error: describeActionError(e) }
   }
 
-  // Enroll / unenroll projects already sitting in this stage. This is a
-  // side-effect: the config is already saved, so a failure here must NOT fail
-  // the whole save (it only means existing cards aren't auto-enrolled yet).
-  // Uses the admin client to match the cron/worker path (reads messenger_threads).
-  let seeded = 0
-  try {
-    const admin = createAdminClient()
-    // Enroll only when the sequence is on AND at least one step is enabled —
-    // an all-disabled sequence sends nothing, so treat it like "off".
-    const hasEnabledStep = input.steps.some((s) => s.enabled)
-    if (input.enabled && hasEnabledStep) {
-      // The steps were just replaced (delete + re-insert), so any in-flight run's
-      // cached drafts are keyed by the OLD ordinals — invalidate them before
-      // (re-)seeding so every run re-batches against the new layout.
-      await clearStageRunDrafts(admin, userId, input.stage_id)
-      seeded = await seedStageProjectsImmediate(admin, { userId, stageId: input.stage_id })
-    } else {
-      await cancelStageSequenceRuns(admin, userId, input.stage_id, 'stage sequence disabled')
-    }
-  } catch (e) {
-    console.error('[stage-sequence] enrollment side-effect failed (config still saved)', e)
-  }
+  // Enroll / unenroll projects already sitting in this stage. The config is
+  // already saved, so this side-effect never fails the save.
+  const seeded = await applyStageSequenceEnrolment(createAdminClient(), userId, input)
 
   revalidatePath('/dashboard/projects', 'layout')
   return { ok: true, seeded }
@@ -136,7 +68,7 @@ export async function saveStageSequence(raw: unknown): Promise<ActionResult<{ se
 // Load the project (lead) picker options for the per-stage preview UI.
 export async function loadStagePreviewProjects(stageId: string): Promise<StagePreviewProject[]> {
   const { supabase, userId } = await requireUser()
-  await assertStageOwned(supabase, userId, stageId)
+  await assertStageOwnedBy(supabase, userId, stageId)
   return fetchStageProjectsForPreview(supabase, userId, stageId)
 }
 
@@ -162,7 +94,7 @@ export async function previewStageSequence(
   const { supabase, userId } = await requireUser()
 
   try {
-  await assertStageOwned(supabase, userId, input.stage_id)
+  await assertStageOwnedBy(supabase, userId, input.stage_id)
 
   // Owner-scoped project lookup (RLS) — authoritative customer facts + lead.
   const { data: project, error: projErr } = await supabase
@@ -249,7 +181,7 @@ export async function previewStageSequence(
 
 export async function setStageSequenceEnabled(stageId: string, enabled: boolean): Promise<{ seeded: number }> {
   const { supabase, userId } = await requireUser()
-  await assertStageOwned(supabase, userId, stageId)
+  await assertStageOwnedBy(supabase, userId, stageId)
   const { error } = await supabase
     .from('project_stage_sequences')
     .upsert(

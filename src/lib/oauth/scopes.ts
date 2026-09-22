@@ -1,11 +1,14 @@
-import type { ApiKeyScope } from '@/lib/api-keys/resolve'
+import { API_KEY_SCOPES, type ApiKeyScope } from '@/lib/api-keys/resolve'
 
-export const OAUTH_SCOPES: readonly ApiKeyScope[] = ['read', 'send', 'projects']
+export const OAUTH_SCOPES: readonly ApiKeyScope[] = API_KEY_SCOPES
 
 export const SCOPE_DESCRIPTIONS: Record<ApiKeyScope, string> = {
   read: 'Read your leads, conversations, attachments, and projects',
   send: 'Send Messenger messages and action pages to your leads as you',
-  projects: 'Create and manage projects and workspaces',
+  projects: 'Create and manage projects, workspaces, and stage follow-up sequences',
+  knowledge: 'Read and write your knowledge base: documents, FAQs, and products',
+  chatbot: "Read and change your chatbot's persona, instructions, rules, and settings",
+  pages: 'Create and edit your action pages (forms, booking, quizzes, sales pages)',
 }
 
 /**

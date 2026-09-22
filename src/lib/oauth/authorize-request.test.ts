@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildRedirectUrl, pickAuthorizeParams, validateAuthorizeRequest } from './authorize-request'
 import { createFakeAdmin } from './fake-admin'
+import { API_KEY_SCOPES } from '@/lib/api-keys/resolve'
 import { s256Challenge } from './pkce'
 
 const REDIRECT = 'https://claude.ai/api/mcp/auth_callback'
@@ -18,7 +19,7 @@ describe('validateAuthorizeRequest', () => {
     const result = await validateAuthorizeRequest(admin, good)
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.request).toMatchObject({ clientId: 'wscl_pub', state: 'xyz', scopes: ['read', 'send', 'projects'] })
+    expect(result.request).toMatchObject({ clientId: 'wscl_pub', state: 'xyz', scopes: [...API_KEY_SCOPES] })
   })
 
   it('fails closed (no redirect) for an unknown client or unregistered redirect_uri', async () => {

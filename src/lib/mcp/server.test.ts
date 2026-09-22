@@ -6,7 +6,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createWhatStageMcpServer } from './server'
 import type { McpContext } from './context'
-import type { ApiKeyScope } from '@/lib/api-keys/resolve'
+import { API_KEY_SCOPES, type ApiKeyScope } from '@/lib/api-keys/resolve'
 
 // Protocol-level smoke: a real MCP client talks to the server over an
 // in-memory transport. The admin client is a stub that returns nothing, so
@@ -37,11 +37,53 @@ const EXPECTED_TOOLS = [
   'list_workspaces', 'list_project_stages', 'list_projects', 'get_project', 'list_lead_projects',
   'create_project', 'update_project', 'move_project', 'archive_project', 'unarchive_project',
   'create_workspace', 'create_project_stage',
+  'get_stage_sequence', 'save_stage_sequence',
+  'list_knowledge_documents', 'get_knowledge_document', 'create_knowledge_document',
+  'update_knowledge_document', 'reindex_knowledge_document', 'search_knowledge',
+  'list_faqs', 'create_faq', 'update_faq',
+  'list_knowledge_categories', 'create_knowledge_category',
+  'list_products', 'get_product', 'save_product',
+  'get_chatbot_settings', 'update_chatbot_settings', 'list_personality_templates',
+  'set_primary_action_page', 'get_followup_settings', 'update_followup_settings',
+  'list_all_action_pages', 'get_action_page', 'describe_action_page_kind',
+  'create_action_page', 'update_action_page', 'update_action_page_config',
+  'list_action_page_submissions',
+]
+
+const UUID = '11111111-1111-4111-8111-111111111111'
+const TOUCHPOINTS = Array.from({ length: 7 }, (_, i) => ({
+  enabled: false,
+  offset_ms: 60_000 * (i + 1),
+  instruction: '',
+  media_asset_ids: [],
+  action_page_id: null,
+}))
+
+// Every write tool, with arguments that pass validation, and the capability
+// scope it must demand. Argument validation runs before the scope check, so
+// these have to be valid for the gate itself to be exercised.
+const WRITE_TOOLS: Array<{ name: string; scope: ApiKeyScope; args: Record<string, unknown> }> = [
+  { name: 'send_message', scope: 'send', args: { lead_id: UUID, text: 'hi' } },
+  { name: 'create_project', scope: 'projects', args: { lead_id: UUID, title: 'Deal' } },
+  { name: 'save_stage_sequence', scope: 'projects', args: { stage_id: UUID, steps: [] } },
+  { name: 'create_knowledge_document', scope: 'knowledge', args: { title: 'Hours', markdown: '9-5' } },
+  { name: 'create_faq', scope: 'knowledge', args: { question: 'Open?', answer: 'Yes' } },
+  { name: 'save_product', scope: 'knowledge', args: { title: 'Cake', slug: 'cake' } },
+  { name: 'update_chatbot_settings', scope: 'chatbot', args: { persona: 'Warm' } },
+  { name: 'set_primary_action_page', scope: 'chatbot', args: { action_page_id: null } },
+  {
+    name: 'update_followup_settings',
+    scope: 'chatbot',
+    args: { enabled: false, ai_enabled: false, touchpoints: TOUCHPOINTS },
+  },
+  { name: 'create_action_page', scope: 'pages', args: { kind: 'form', title: 'Intake' } },
+  { name: 'update_action_page', scope: 'pages', args: { action_page_id: UUID, title: 'Intake' } },
+  { name: 'update_action_page_config', scope: 'pages', args: { action_page_id: UUID, config: {} } },
 ]
 
 describe('WhatStage MCP server', () => {
   it('lists every tool with a description', async () => {
-    const client = await connect(['read', 'send', 'projects'])
+    const client = await connect([...API_KEY_SCOPES])
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual([...EXPECTED_TOOLS].sort())
     for (const t of tools) expect(t.description?.length ?? 0).toBeGreaterThan(20)
@@ -55,6 +97,15 @@ describe('WhatStage MCP server', () => {
     })
     expect(result.isError).toBe(true)
     expect((result.content as Array<{ text: string }>)[0].text).toContain('"send" scope')
+  })
+
+  it('gates every write tool behind its own capability scope', async () => {
+    const client = await connect(['read'])
+    for (const { name, scope, args } of WRITE_TOOLS) {
+      const result = await client.callTool({ name, arguments: args })
+      expect(result.isError, name).toBe(true)
+      expect(JSON.stringify(result.content), name).toContain(`\\"${scope}\\" scope`)
+    }
   })
 
   it('turns a not-found into a readable tool error', async () => {
