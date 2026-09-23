@@ -34,6 +34,7 @@ const EXPECTED_TOOLS = [
   'search_leads', 'get_lead', 'get_lead_timeline', 'list_lead_submissions',
   'get_conversation', 'get_message_attachment',
   'send_message', 'list_action_pages', 'send_action_page',
+  'list_saved_messages', 'send_saved_message',
   'list_workspaces', 'list_project_stages', 'list_projects', 'get_project', 'list_lead_projects',
   'create_project', 'update_project', 'move_project', 'archive_project', 'unarchive_project',
   'create_workspace', 'create_project_stage',
@@ -64,6 +65,7 @@ const TOUCHPOINTS = Array.from({ length: 7 }, (_, i) => ({
 // these have to be valid for the gate itself to be exercised.
 const WRITE_TOOLS: Array<{ name: string; scope: ApiKeyScope; args: Record<string, unknown> }> = [
   { name: 'send_message', scope: 'send', args: { lead_id: UUID, text: 'hi' } },
+  { name: 'send_saved_message', scope: 'send', args: { lead_id: UUID, saved_message_id: UUID } },
   { name: 'create_project', scope: 'projects', args: { lead_id: UUID, title: 'Deal' } },
   { name: 'save_stage_sequence', scope: 'projects', args: { stage_id: UUID, steps: [] } },
   { name: 'create_knowledge_document', scope: 'knowledge', args: { title: 'Hours', markdown: '9-5' } },

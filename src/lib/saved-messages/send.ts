@@ -28,6 +28,14 @@ export interface SavedMessageRow {
 
 const ROW_COLUMNS = 'id, title, body, layout, buttons, cards'
 
+/** The saved message does not exist or belongs to another account. */
+export class SavedMessageNotFoundError extends Error {
+  constructor() {
+    super('sendSavedMessage: saved message not found')
+    this.name = 'SavedMessageNotFoundError'
+  }
+}
+
 /** Every action page referenced by this message, wherever it sits. */
 function referencedPageIds(row: SavedMessageRow): string[] {
   const fromCards = row.cards.flatMap((card) => card.buttons)
@@ -165,7 +173,7 @@ export async function sendSavedMessageFor(
     .eq('user_id', userId)
     .maybeSingle<SavedMessageRow>()
   if (error) throw new Error(`sendSavedMessage: ${error.message}`)
-  if (!data) throw new Error('sendSavedMessage: saved message not found')
+  if (!data) throw new SavedMessageNotFoundError()
 
   const row: SavedMessageRow = {
     ...data,

@@ -34,7 +34,8 @@ export function createFakeSupabase(seed: Record<string, FakeRow[]> = {}): FakeDb
     let mode: 'select' | 'insert' | 'update' | 'delete' = 'select'
     let patch: FakeRow = {}
     let inserted: FakeRow[] = []
-    let sort: { column: string; ascending: boolean } | null = null
+    // Chained .order() calls sort by each key in turn, like PostgREST.
+    const sorts: Array<{ column: string; ascending: boolean }> = []
     let max: number | null = null
     const matches = (row: FakeRow) => filters.every((f) => f(row))
 
@@ -56,13 +57,14 @@ export function createFakeSupabase(seed: Record<string, FakeRow[]> = {}): FakeDb
         return { data: removed, error: null }
       }
       let data = rows.filter(matches)
-      if (sort) {
-        const { column, ascending } = sort
+      if (sorts.length > 0) {
         data = [...data].sort((a, b) => {
-          const av = a[column] as string | number
-          const bv = b[column] as string | number
-          if (av === bv) return 0
-          return (av > bv ? 1 : -1) * (ascending ? 1 : -1)
+          for (const { column, ascending } of sorts) {
+            const av = a[column] as string | number
+            const bv = b[column] as string | number
+            if (av !== bv) return (av > bv ? 1 : -1) * (ascending ? 1 : -1)
+          }
+          return 0
         })
       }
       if (max !== null) data = data.slice(0, max)
@@ -122,7 +124,7 @@ export function createFakeSupabase(seed: Record<string, FakeRow[]> = {}): FakeDb
         return api
       },
       order(column: string, opts?: { ascending?: boolean }) {
-        sort = { column, ascending: opts?.ascending ?? true }
+        sorts.push({ column, ascending: opts?.ascending ?? true })
         return api
       },
       limit(n: number) {

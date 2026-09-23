@@ -16,7 +16,7 @@ export const MCP_SERVER_VERSION = '2.0.0'
 const INSTRUCTIONS = `WhatStage is a Messenger CRM with an AI chatbot that talks to the business's customers on their Facebook Page.
 Leads are those customers; projects are deals/jobs attached to a lead and tracked on kanban boards (workspaces with stages).
 
-Working a conversation: search_leads → get_lead / get_conversation → get_message_attachment for any image or file you need to see → send_message to reply as the human operator → create_project / move_project to track the deal. Sending a message pauses the AI chatbot on that thread for the business's takeover window, and Meta only allows operator replies within 7 days of the customer's last message.
+Working a conversation: search_leads → get_lead / get_conversation → get_message_attachment for any image or file you need to see → send_message to reply as the human operator (or list_saved_messages → send_saved_message to send one of the operator's pre-written replies, with its buttons and cards, when one fits) → create_project / move_project to track the deal. Sending a message pauses the AI chatbot on that thread for the business's takeover window, and Meta only allows operator replies within 7 days of the customer's last message.
 
 Building the bot itself:
 - Knowledge — create_knowledge_document (long-form material) and create_faq (short exact answers) feed the retriever; search_knowledge shows what the bot would actually find for a question, so use it to check your work. save_product adds something it can recommend.
