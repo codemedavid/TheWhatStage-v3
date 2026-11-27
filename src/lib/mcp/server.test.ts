@@ -49,6 +49,11 @@ const EXPECTED_TOOLS = [
   'list_all_action_pages', 'get_action_page', 'describe_action_page_kind',
   'create_action_page', 'update_action_page', 'update_action_page_config',
   'list_action_page_submissions',
+  'list_lead_stages', 'save_lead_stage', 'reorder_lead_stages', 'list_lead_fields', 'save_lead_field',
+  'list_campaigns', 'get_campaign', 'save_campaign', 'save_funnel_step', 'reorder_funnel_steps',
+  'get_recommendation_rules', 'set_recommendation_rules',
+  'get_bot_overview', 'test_chatbot_reply', 'list_payment_methods', 'save_payment_method',
+  'list_media', 'update_media_asset',
 ]
 
 const UUID = '11111111-1111-4111-8111-111111111111'
@@ -81,6 +86,16 @@ const WRITE_TOOLS: Array<{ name: string; scope: ApiKeyScope; args: Record<string
   { name: 'create_action_page', scope: 'pages', args: { kind: 'form', title: 'Intake' } },
   { name: 'update_action_page', scope: 'pages', args: { action_page_id: UUID, title: 'Intake' } },
   { name: 'update_action_page_config', scope: 'pages', args: { action_page_id: UUID, config: {} } },
+  { name: 'save_lead_stage', scope: 'chatbot', args: { name: 'Qualified' } },
+  { name: 'reorder_lead_stages', scope: 'chatbot', args: { ordered_ids: [UUID] } },
+  { name: 'save_lead_field', scope: 'chatbot', args: { key: 'budget', label: 'Budget' } },
+  { name: 'save_campaign', scope: 'chatbot', args: { name: 'Summer promo' } },
+  { name: 'save_funnel_step', scope: 'chatbot', args: { campaign_id: UUID, name: 'Qualify' } },
+  { name: 'reorder_funnel_steps', scope: 'chatbot', args: { campaign_id: UUID, ordered_ids: [UUID] } },
+  { name: 'set_recommendation_rules', scope: 'chatbot', args: { action_page_id: UUID, rules: null } },
+  { name: 'test_chatbot_reply', scope: 'chatbot', args: { message: 'How much?' } },
+  { name: 'save_payment_method', scope: 'knowledge', args: { kind: 'gcash', name: 'GCash' } },
+  { name: 'update_media_asset', scope: 'knowledge', args: { asset_id: UUID, auto_send: true } },
 ]
 
 describe('WhatStage MCP server', () => {
